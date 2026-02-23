@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HSE dashboard · achievement vs target</title>
+    <!-- Chart.js 3 for rich charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@3.9.1/dist/chart.min.js"></script>
+    <!-- Font Awesome 6 for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Roboto, system-ui, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(145deg, #edf4fa 0%, #dde7f0 100%);
+            padding: 1.8rem 1.5rem;
+            color: #103341;
+        }
+
+        .dashboard-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .title h1 {
+            font-weight: 700;
+            font-size: 2.2rem;
+            background: linear-gradient(135deg, #0b5e7c, #1e7f70);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .stats-badge {
+            background: rgba(255, 255, 255, 0.6);
+            backdrop-filter: blur(8px);
+            padding: 0.7rem 2rem;
+            border-radius: 60px;
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            box-shadow: 0 6px 18px rgba(0, 50, 60, 0.12);
+            font-weight: 500;
+        }
+
+        .filter-bar {
+            background: white;
+            padding: 0.8rem 2rem;
+            border-radius: 50px;
+            margin-bottom: 2.5rem;
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 1rem;
+            box-shadow: 0 10px 22px -12px #0e4f60;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 0.5rem;
+        }
+
+        .filter-pill {
+            background: #e7f0f7;
+            border: none;
+            padding: 0.5rem 1.4rem;
+            border-radius: 40px;
+            font-weight: 600;
+            color: #155f74;
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            cursor: pointer;
+            transition: 0.15s;
+            border: 1px solid transparent;
+        }
+
+        .filter-pill.active {
+            background: #1a7a8f;
+            color: white;
+            box-shadow: 0 6px 14px #1a7a8f70;
+            border-color: #0c5768;
+        }
+
+        .reset-btn {
+            background: #ecf3f8;
+            border: 1px solid #b7cfdd;
+            padding: 0.5rem 1.8rem;
+            border-radius: 40px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: 0.1s;
+        }
+
+        .reset-btn:hover {
+            background: #d4e3ee;
+        }
+
+        .card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+            gap: 1.8rem;
+            margin-bottom: 2rem;
+        }
+
+        .kpi-card {
+            background: rgba(255, 255, 255, 0.8);
+            backdrop-filter: blur(3px);
+            border-radius: 32px;
+            padding: 1.4rem 1.2rem 1rem 1.2rem;
+            border: 1px solid rgba(255, 255, 255, 0.7);
+            box-shadow: 0 18px 28px -15px #0e404f;
+            transition: transform 0.2s, background 0.2s;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-5px);
+            background: rgba(255, 255, 255, 0.96);
+            box-shadow: 0 24px 34px -12px #0b4352;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 0.6rem;
+        }
+
+        .kpi-title {
+            font-weight: 700;
+            font-size: 1.2rem;
+            color: #103f50;
+            line-height: 1.3;
+        }
+
+        .cat-chip {
+            background: #cde4f0;
+            padding: 0.2rem 1.1rem;
+            border-radius: 40px;
+            font-size: 0.7rem;
+            font-weight: 700;
+            color: #0c5f77;
+            letter-spacing: 0.3px;
+            white-space: nowrap;
+        }
+
+        .value-row {
+            display: flex;
+            gap: 1.5rem;
+            background: #def0f8;
+            padding: 0.5rem 1.2rem;
+            border-radius: 40px;
+            width: fit-content;
+            margin: 0.5rem 0 0.8rem 0;
+            font-size: 0.9rem;
+            font-weight: 600;
+            flex-wrap: wrap;
+        }
+
+        .target-label {
+            color: #c55a27;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .actual-label {
+            color: #1c8569;
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .chart-box {
+            position: relative;
+            height: 200px;
+            width: 100%;
+            margin: 0.2rem 0 0.4rem;
+        }
+
+        .card-footer {
+            display: flex;
+            justify-content: space-between;
+            margin-top: 0.7rem;
+            font-size: 0.8rem;
+            color: #2b6a80;
+            border-top: 1px dashed #afccdc;
+            padding-top: 0.6rem;
+        }
+
+        .legend-marker {
+            display: inline-block;
+            width: 14px;
+            height: 14px;
+            border-radius: 4px;
+            margin-right: 4px;
+        }
+
+        .marker-target {
+            background: #e46f2b;
+        }
+
+        .marker-actual {
+            background: #239d7c;
+        }
+
+        .status-badge {
+            background: #c2d9e8;
+            padding: 0.15rem 0.8rem;
+            border-radius: 30px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            color: #124c60;
+            white-space: nowrap;
+            max-width: 130px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+
+        .empty-state {
+            grid-column: 1 / -1;
+            background: rgba(255,255,255,0.6);
+            border-radius: 60px;
+            padding: 3rem;
+            text-align: center;
+            color: #3f778b;
+        }
+
+        .footer-note {
+            text-align: center;
+            color: #2c687d;
+            font-size: 0.9rem;
+        }
+    </style>
+</head>
+<body>
+<div class="dashboard-header">
+    <div class="title">
+        <h1><i class="fas fa-chart-simple" style="color:#1e8d75;"></i> HSE KPIs</h1>
+    </div>
+    <div class="stats-badge">
+        
+    </div>
+</div>
+
+<!-- filter by category -->
+<div class="filter-bar">
+    <div class="filter-group" id="filterContainer"></div>
+    <div class="reset-btn" id="resetFilter"><i class="fas fa-undo-alt"></i> all categories</div>
+</div>
+
+<!-- card grid -->
+<div class="card-grid" id="cardGrid"></div>
+
+<div class="footer-note">
+    <i class="fas fa-chart-bar"></i> target (orange) vs achievement (green) — colors & shapes vary by KPI
+</div>
+
+<script>
+(function() {
+    // ----- Full KPI data based on the latest table (English) -----
+    const kpiRows = [
+        {dept:"HSE", cat:"Leading", kpi:"Training Completion %", target:"100%", ach:"79.89%", targetNum:100, achNum:79.89, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Leading", kpi:"PPEs internal inspection",  target:"1/Q", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team & Operation team"},
+        {dept:"HSE", cat:"Leading", kpi:"Refreshment sessions", target:"1/Q", ach:"75%", targetNum:100, achNum:75, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Leading", kpi:"Award good performance", target:"1/Q", ach:"75%", targetNum:100, achNum:75, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Leading", kpi:"RDT", target:"120%", ach:"115%", targetNum:120, achNum:115, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Operational Control", kpi:"Site activity supervision", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Operational Control", kpi:"Site Audit Quality", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Operational Control", kpi:"PPE Compliance", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team & Operation team"},
+        {dept:"HSE", cat:"Operational Control", kpi:"High-Risk Activity Supervision", target:"100%", ach:"95.90%", targetNum:100, achNum:95.9, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Operational Control", kpi:"Emergency Drill Effectiveness", target:"100%", ach:"90%", targetNum:100, achNum:90, status:"", owner:"HSE Team & Operation team"},
+        {dept:"HSE", cat:"Operational Control", kpi:"Risk Assessments", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team & Operation team"},
+        {dept:"HSE", cat:"Operational Control", kpi:"Permit to Work Compliance", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team & Operation team"},
+        {dept:"HSE", cat:"Operational Control", kpi:"Toolbox Talks", target:"1/ site visit", ach:"100%", targetNum:1, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"IMS", kpi:"HSE issues update, monitor, tracking", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"Dashboard", owner:"HSE Team"},
+        {dept:"HSE", cat:"IMS", kpi:"Corrective Action Closure %", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"PPEs", owner:"HSE Team"},
+        {dept:"HSE", cat:"IMS", kpi:"Incident Investigation Timeliness", target:"100% ≤ 7 days", ach:"100%", targetNum:100, achNum:100, status:"MTX KATAMYA Report", owner:"HSE Team"},
+        {dept:"HSE", cat:"IMS", kpi:"Root Cause Quality", target:"100% verified", ach:"100%", targetNum:100, achNum:100, status:"MTX KATAMYA Report", owner:"HSE Team"},
+        {dept:"HSE", cat:"IMS", kpi:"Legal Compliance", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"IMS", kpi:"Document Control", target:"100%", ach:"100%", targetNum:100, achNum:100,  owner:"HSE Team"},
+        {dept:"HSE", cat:"HSE Reports", kpi:"Weekly Reports submission", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"HSE Reports", kpi:"Monthly Reports submission", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"HSE Reports", kpi:"Q Reports submission", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"HSE Reports", kpi:"Reports Quality", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"HSE Reports", kpi:"Report findings by QR code", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"HSE Reports", kpi:"VF Procedure compliance", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Culture", kpi:"Safety Participation %", target:"≥ 80%", ach:"90%", targetNum:80, achNum:90, status:"", owner:"HSE Team & Operation team"},
+        {dept:"HSE", cat:"Culture", kpi:"Safety Suggestions", target:"≥ 2 / employee / year", ach:"3", targetNum:2, achNum:3, status:"", owner:"HSE Team & Operation team"},
+        {dept:"HSE", cat:"Culture", kpi:"Safety Culture Score", target:"≥ 85%", ach:"90%", targetNum:85, achNum:90, status:"", owner:"HSE Team & Operation team"},
+        {dept:"HSE", cat:"Culture", kpi:"Stop Work Authority", target:"100%", ach:"100%", targetNum:100, achNum:100, status:"", owner:"HSE Team & Operation team"},
+        {dept:"HSE", cat:"Mid management", kpi:"Management Safety Walks", target:"≥ 1/month", ach:"", targetNum:1, achNum:null, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Mid management", kpi:"Employee Safety Participation", target:"≥ 80%", ach:"", targetNum:80, achNum:null, status:"", owner:"HSE Team"},
+        {dept:"HSE", cat:"Mid management", kpi:"Stop-Work Authority Usage", target:"100%", ach:"", targetNum:100, achNum:null, status:"", owner:"HSE Team"}
+    ];
+
+    // unique categories
+    const categories = [...new Set(kpiRows.map(r => r.cat))].sort();
+
+    // state
+    let activeCategory = 'All';
+
+    // ----- render filter pills -----
+    const filterContainer = document.getElementById('filterContainer');
+    function renderFilters() {
+        let html = `<button class="filter-pill ${activeCategory === 'All' ? 'active' : ''}" data-cat="All"><i class="fas fa-layer-group"></i> All</button>`;
+        categories.forEach(cat => {
+            html += `<button class="filter-pill ${activeCategory === cat ? 'active' : ''}" data-cat="${cat}"><i class="fas fa-tag"></i> ${cat}</button>`;
+        });
+        filterContainer.innerHTML = html;
+        document.querySelectorAll('.filter-pill').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeCategory = btn.dataset.cat;
+                renderFilters();
+                renderCards();
+            });
+        });
+    }
+
+    document.getElementById('resetFilter').addEventListener('click', () => {
+        activeCategory = 'All';
+        renderFilters();
+        renderCards();
+    });
+
+    // ----- render KPI cards with charts -----
+    const grid = document.getElementById('cardGrid');
+    function renderCards() {
+        const filtered = activeCategory === 'All' ? kpiRows : kpiRows.filter(r => r.cat === activeCategory);
+        if (filtered.length === 0) {
+            grid.innerHTML = `<div class="empty-state"><i class="fa-regular fa-face-frown fa-2xl"></i><h3>No KPIs in this category</h3></div>`;
+            return;
+        }
+
+        let cardsHTML = '';
+        filtered.forEach((k, idx) => {
+            const targetDisplay = k.target;
+            const achDisplay = (k.ach === "" || k.ach == null) ? "—" : k.ach;
+            const statusDisplay = k.status || "";
+            // unique canvas id
+            const canvasId = `chart-${idx}-${Date.now()}-${Math.random().toString(36).substring(2,8)}`;
+
+            cardsHTML += `
+            <div class="kpi-card" data-cat="${k.cat}">
+                <div class="card-header">
+                    <span class="kpi-title">${k.kpi}</span>
+                    <span class="cat-chip"><i class="far fa-folder"></i> ${k.cat}</span>
+                </div>
+                <div class="value-row">
+                    <span class="target-label"><span class="legend-marker marker-target"></span> target: <strong>${targetDisplay}</strong></span>
+                    <span class="actual-label"><span class="legend-marker marker-actual"></span> actual: <strong>${achDisplay}</strong></span>
+                </div>
+                <div class="chart-box">
+                    <canvas id="${canvasId}"></canvas>
+                </div>
+                <div class="card-footer">
+                    <span><i class="fa-regular fa-user"></i> ${k.owner}</span>
+                    ${statusDisplay ? `<span class="status-badge"><i class="fa-regular fa-note-sticky"></i> ${statusDisplay}</span>` : ''}
+                </div>
+            </div>`;
+        });
+
+        grid.innerHTML = cardsHTML;
+
+        // create charts with varied styles
+        filtered.forEach((k, idx) => {
+            const cards = document.querySelectorAll('.kpi-card');
+            if (idx >= cards.length) return;
+            const canvas = cards[idx].querySelector('canvas');
+            if (!canvas) return;
+
+            const targetVal = (k.targetNum !== null && !isNaN(k.targetNum)) ? k.targetNum : 0;
+            const achVal = (k.achNum !== null && !isNaN(k.achNum)) ? k.achNum : 0;
+            const hasAch = k.achNum !== null && !isNaN(k.achNum);
+
+            // If achievement is missing, we show only target bar (ghost for ach)
+            if (!hasAch) {
+                new Chart(canvas, {
+                    type: 'bar',
+                    data: {
+                        labels: [''],
+                        datasets: [{
+                            label: 'Target',
+                            data: [targetVal],
+                            backgroundColor: '#d95f2b',
+                            borderRadius: 10,
+                            barPercentage: 0.6
+                        }]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                        plugins: { legend: { display: false } },
+                        scales: { x: { beginAtZero: true } }
+                    }
+                });
+                return;
+            }
+
+            // --- different chart styles based on index to show variety ---
+            const style = idx % 4;  // 0,1,2,3
+
+            if (style === 0) {
+                // horizontal bars with rounded corners
+                new Chart(canvas, {
+                    type: 'bar',
+                    data: {
+                        labels: [''],
+                        datasets: [
+                            { label: 'Target', data: [targetVal], backgroundColor: '#e46f2b', borderRadius: 8, barPercentage: 0.5 },
+                            { label: 'Achievement', data: [achVal], backgroundColor: '#239d7c', borderRadius: 8, barPercentage: 0.5 }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                        plugins: { legend: { display: false } },
+                        scales: { x: { beginAtZero: true } }
+                    }
+                });
+            } else if (style === 1) {
+                // bar with thick border (target) + line point (achievement)
+                new Chart(canvas, {
+                    data: {
+                        labels: [''],
+                        datasets: [
+                            { type: 'bar', label: 'Target', data: [targetVal], backgroundColor: '#bd551f', borderRadius: 12, barPercentage: 0.5 },
+                            { type: 'line', label: 'Achievement', data: [achVal], borderColor: '#1a7c61', backgroundColor: '#1a7c61', pointStyle: 'rectRounded', pointRadius: 12, borderWidth: 3, fill: false }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                        plugins: { legend: { display: false } },
+                        scales: { x: { beginAtZero: true } }
+                    }
+                });
+            } else if (style === 2) {
+                // stacked? no, side by side with different widths
+                new Chart(canvas, {
+                    type: 'bar',
+                    data: {
+                        labels: [''],
+                        datasets: [
+                            { label: 'Target', data: [targetVal], backgroundColor: '#d95f2b', borderRadius: 16, barPercentage: 0.4, borderWidth: 2, borderColor: '#aa471f' },
+                            { label: 'Achievement', data: [achVal], backgroundColor: '#1e8d6b', borderRadius: 16, barPercentage: 0.4, borderWidth: 2, borderColor: '#0e6045' }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                        plugins: { legend: { display: false } },
+                        scales: { x: { beginAtZero: true } }
+                    }
+                });
+            } else {
+                // bar with pattern-like transparency
+                new Chart(canvas, {
+                    type: 'bar',
+                    data: {
+                        labels: [''],
+                        datasets: [
+                            { label: 'Target', data: [targetVal], backgroundColor: '#e6834a', borderRadius: 6, barPercentage: 0.7 },
+                            { label: 'Achievement', data: [achVal], backgroundColor: '#2caa86', borderRadius: 6, barPercentage: 0.7 }
+                        ]
+                    },
+                    options: {
+                        responsive: true, maintainAspectRatio: false, indexAxis: 'y',
+                        plugins: { legend: { display: false } },
+                        scales: { x: { beginAtZero: true } }
+                    }
+                });
+            }
+        });
+    }
+
+    // initial render
+    renderFilters();
+    renderCards();
+})();
+</script>
+</body>
+</html>
